@@ -5,11 +5,13 @@ google-genai==1.25.0
 youtube-transcript-api==1.2.3
 sentence-transformers==5.6.0
 transformers==5.13.1
-torch==2.7.1+cpu
+torch==2.7.1+cpu; sys_platform != "darwin"
+torch==2.7.1; sys_platform == "darwin"
 faiss-cpu==1.11.0
 numpy>=1.26,<2.3
 requests==2.32.4
 python-dotenv==1.1.1
 pytest==8.4.1
 mcp==1.12.3
+pydantic<2.14  # MCP 1.12.3 imports eval_type_backport, removed in Pydantic 2.14.
 huggingface-hub==1.23.0

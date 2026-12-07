@@ -26,6 +26,7 @@ benchmarks/runs/
 
 # AI-session scratch and generated artifacts
 .agents/
+graphify-out/
 data/demo/index/
 docs/demo_clip.mp4
 /test_api.py

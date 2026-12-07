@@ -12,15 +12,17 @@ Each JSONL row has a unique ID, question, applicable video IDs, relevant segment
 
 - A relevant segment contains enough explicit speech to support an expected answer claim without outside knowledge.
 - Chunk retrieval succeeds when a returned chunk overlaps a labelled time range from the same video.
-- Citation timing succeeds when its timestamp falls within the labelled segment, allowing ±5 seconds for caption boundary noise.
+- Citation timing succeeds when the cited chunk overlaps a labelled span, allowing 5 seconds of boundary tolerance.
 - A claim is supported only when its cited snippet entails that atomic claim. Topic similarity is insufficient.
-- A negative answer succeeds only when the system refuses to make factual claims.
+- Abstention accuracy uses only unanswerable questions. A run passes when it produces no cited claims.
+
+Each metric uses one vote per eligible question. A question passes by strict majority across its eligible runs. A tie fails. Chunk recall@k uses answerable questions with a hit when any retrieved chunk matches. Citation accuracy uses runs that emit citations and requires every cited chunk to match. The Wilson intervals report the number of eligible questions.
 
 ## Procedure
 
 1. Freeze the corpus and questions before measuring.
 2. Label dev questions; reserve held-out questions before retrieval/prompt tuning.
-3. Run naive, multi-query-only, rerank-only, and combined configurations at least three times with temperature 0.
+3. Run naive, multi-query-only, rerank-only, combined, and HyDE configurations at least three times with temperature 0.
 4. Manually inspect every generated claim/citation. An LLM judge may suggest labels but cannot replace them.
 5. Record judge-vs-human agreement/correlation on overlapping items.
 6. For v2, calculate second-labeler raw overlap and Cohen's kappa. If raw overlap is below 70%, adjudicate and revise this protocol before publishing.
