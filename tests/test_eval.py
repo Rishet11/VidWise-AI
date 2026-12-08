@@ -7,6 +7,7 @@ import pytest
 
 from benchmarks.run_eval import (
     ROOT,
+    build_parser,
     citation_matches,
     load_dataset,
     overlaps,
@@ -14,7 +15,12 @@ from benchmarks.run_eval import (
     render_results,
     wilson,
 )
+from config.settings import MODEL_ID
 from core.types import Chunk
+
+
+def test_parser_defaults_to_app_model():
+    assert build_parser().parse_args([]).model == MODEL_ID
 
 
 @pytest.mark.parametrize(("successes", "expected"), [

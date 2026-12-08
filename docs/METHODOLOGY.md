@@ -14,7 +14,7 @@ To diagnose these distinct problems, VidWise explicitly separates retrieval qual
 * **Retrieval Quality**: We measure the system's ability to locate the exact second-level segments containing the answer. By assessing retrieval independently, we can tune chunking sizes, embedding models, and reranking parameters without being biased by the generator's behavior.
 * **Answer Grounding**: We isolate the generation phase by verifying whether every atomic claim in the generated response is strictly supported by the retrieved context. A perfectly grounded system might fail to answer a question due to poor retrieval, but it will never state an unsupported claim.
 
-By decoupling these two metrics, we gain immediate diagnostic clarity. We can pinpoint if a performance drop is due to our FAISS index layout or if `gemini-2.5-flash` is failing to adhere to the grounding constraints.
+These metrics help tell whether a failure came from retrieval or from the model ignoring the retrieved evidence.
 
 ## 3. Label Protocol Details
 To make evaluations reproducible, we must avoid evaluating against a moving target.

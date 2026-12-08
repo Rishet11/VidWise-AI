@@ -28,4 +28,6 @@ Each metric uses one vote per eligible question. A question passes by strict maj
 6. For v2, calculate second-labeler raw overlap and Cohen's kappa. If raw overlap is below 70%, adjudicate and revise this protocol before publishing.
 7. Lead `RESULTS.md` with failure mechanisms, then metrics and uncertainty.
 
+The runner uses the app's `VIDWISE_MODEL` setting, which defaults to `gemini-3.1-flash-lite`. Pass `--model` to choose a different model for a run.
+
 Use `streamlit run benchmarks/label_app.py` for the private labeling pass. Its confirmation records only label status, not labeler identity; document labeler names/roles and dates separately in the final methodology.

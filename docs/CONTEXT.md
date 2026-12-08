@@ -3,6 +3,11 @@
 ## One line
 VidWise researches up to six YouTube videos and returns only transcript-supported claims with timestamp links and expandable evidence.
 
+## Evaluation model default (2026-12-08)
+
+- The runner defaults to the app's `MODEL_ID`. `VIDWISE_MODEL` sets it, and `--model` overrides it for one run.
+- `PYTHON_DOTENV_DISABLED=1 .venv/bin/python -m pytest -q --basetemp .venv/pytest-tmp tests/test_eval.py` returned `20 passed in 0.04s`.
+
 ## Resume hardening (2026-12-08)
 
 - Both [Space metadata](https://huggingface.co/api/spaces/Rishet11/vidwise) and [runtime status](https://huggingface.co/api/spaces/Rishet11/vidwise/runtime) reported `RUNTIME_ERROR` and a 30-minute health timeout on `cpu-basic`. The demo returned HTTP 503. Build and runtime logs returned HTTP 401 without owner credentials.
