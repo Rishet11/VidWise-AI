@@ -5,7 +5,7 @@ from collections import OrderedDict
 
 from config.settings import FINAL_K, RERANK_THRESHOLD, RERANKER_MODEL_ID, RETRIEVAL_K
 from core.embeddings import CorpusIndex
-from core.llm import QuestionLLM
+from core.llm import LLMModelUnavailableError, QuestionLLM
 from core.types import Chunk
 
 _cross_encoder = None
@@ -51,6 +51,8 @@ def generate_hyde(question: str, llm: QuestionLLM) -> str:
     try:
         text = llm.generate(prompt).strip()
         return text or question
+    except LLMModelUnavailableError:
+        raise
     except Exception:
         return question
 

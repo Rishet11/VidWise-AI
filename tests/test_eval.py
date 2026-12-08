@@ -1,8 +1,12 @@
 import json
+import shlex
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import pytest
 
-from benchmarks.run_eval import load_dataset, question_metric, render_results, wilson
+from benchmarks.run_eval import citation_matches, load_dataset, overlaps, question_metric, render_results, wilson
+from core.types import Chunk
 
 
 @pytest.mark.parametrize(("successes", "expected"), [
@@ -34,10 +38,46 @@ def test_unverified_labels_fail_closed(tmp_path):
         load_dataset(path)
 
 
+@pytest.mark.parametrize(("chunk_start", "linked_second", "matches"), [
+    (260, 260, False),
+    (313.99, 313, False),
+    (314, 314, True),
+])
+def test_citation_timing_uses_link_target(chunk_start, linked_second, matches):
+    video_id = "video000001"
+    chunk = Chunk("sample:0", video_id, "Sample", "Evidence", chunk_start, 330, f"https://youtu.be/{video_id}")
+    label = {"video_id": video_id, "start": 318.9, "end": 324.2}
+    assert chunk.citation_url.endswith(f"?t={linked_second}s")
+    assert overlaps(chunk, label)
+    assert citation_matches(chunk, label) is matches
+
+
+@pytest.mark.parametrize(("provider_error", "reason"), [
+    ("404 NOT_FOUND", "model not found"),
+    ("429 GenerateRequestsPerDay", "quota exhausted"),
+])
+def test_pinned_model_failure_stops_hyde(provider_error, reason):
+    from core.llm import LLMModelUnavailableError, QuestionLLM
+
+    with patch.dict("sys.modules", {"core.embeddings": SimpleNamespace(CorpusIndex=object)}):
+        from core.retrieval import generate_hyde
+
+    llm = QuestionLLM(api_key="", model="gemini-2.5-flash", allow_model_fallback=False)
+    generate_content = Mock(side_effect=RuntimeError(provider_error))
+    llm.client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    with pytest.raises(LLMModelUnavailableError, match=rf"gemini-2\.5-flash.*{reason}"):
+        generate_hyde("A question", llm)
+    generate_content.assert_called_once()
+    assert generate_content.call_args.kwargs["model"] == llm.model == "gemini-2.5-flash"
+
+
 def test_result_renderer_includes_metrics_and_failures():
     report = {
         "runs": 3,
         "model": "gemini-2.5-flash",
+        "config": "naive",
+        "dataset": "benchmarks/dataset.jsonl",
+        "allow_local": False,
         "complete": False,
         "configs": {
             "naive": {
@@ -62,3 +102,27 @@ def test_result_renderer_includes_metrics_and_failures():
     assert "0.0% (0.0% to 79.3%, n=1)" in rendered
     assert "N/A (n=0)" in rendered
     assert "100.0% (20.7% to 100.0%, n=1)" in rendered
+
+
+@pytest.mark.parametrize("allow_local", [False, True])
+def test_result_renderer_reproduces_run_options(allow_local):
+    report = {
+        "runs": 4,
+        "model": "gemini-2.5-flash-lite",
+        "config": "hyde",
+        "dataset": "data/custom set's labels.jsonl",
+        "allow_local": allow_local,
+        "complete": False,
+        "configs": {},
+    }
+    command = render_results(report).split("```bash\n")[1].splitlines()[0]
+    expected = [
+        "python3", "benchmarks/run_eval.py",
+        "--model", "gemini-2.5-flash-lite",
+        "--config", "hyde",
+        "--dataset", "data/custom set's labels.jsonl",
+        "--runs", "4",
+    ]
+    if allow_local:
+        expected.append("--allow-local")
+    assert shlex.split(command) == expected

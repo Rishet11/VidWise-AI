@@ -12,11 +12,11 @@ Each JSONL row has a unique ID, question, applicable video IDs, relevant segment
 
 - A relevant segment contains enough explicit speech to support an expected answer claim without outside knowledge.
 - Chunk retrieval succeeds when a returned chunk overlaps a labelled time range from the same video.
-- Citation timing succeeds when the cited chunk overlaps a labelled span, allowing 5 seconds of boundary tolerance.
+- Citation timing succeeds when the link's `t` timestamp falls within a labelled span from the same video, allowing 5 seconds at each boundary.
 - A claim is supported only when its cited snippet entails that atomic claim. Topic similarity is insufficient.
 - Abstention accuracy uses only unanswerable questions. A run passes when it produces no cited claims.
 
-Each metric uses one vote per eligible question. A question passes by strict majority across its eligible runs. A tie fails. Chunk recall@k uses answerable questions with a hit when any retrieved chunk matches. Citation accuracy uses runs that emit citations and requires every cited chunk to match. The Wilson intervals report the number of eligible questions.
+Each metric uses one vote per eligible question. A question passes by strict majority across its eligible runs. A tie fails. Chunk recall@k uses answerable questions with a hit when any retrieved chunk matches. Citation accuracy uses runs that emit citations and requires every link to pass the timing check. The Wilson intervals report the number of eligible questions.
 
 ## Procedure
 

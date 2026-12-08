@@ -34,13 +34,15 @@ not guarantee that every generated claim is correct.
 
 ```mermaid
 flowchart TD
-    Videos[YouTube links] --> Transcripts["Transcript cache, then Supadata captions, then local-only fallback"]
+    Videos[YouTube links] --> Transcripts["Transcript cache, then Supadata captions"]
+    Transcripts -.-> Local["Local caption fallback (evaluation CLI with --allow-local)"]
     Upload[Subtitle upload] --> Chunks[Overlapping chunks with video IDs and timestamps]
     Transcripts --> Chunks --> Index[BGE embeddings in a shared FAISS index]
+    Local --> Chunks
     Question --> Mode{Retrieval mode}
     Mode --> Single[Original question]
     Mode --> Multi[Original question plus Gemini query variants]
-    Mode --> HyDE["HyDE: Gemini writes a hypothetical answer passage"]
+    Mode -.-> HyDE["HyDE (evaluation CLI with --config hyde)"]
     Single --> Search["BGE query embeddings and FAISS search (up to 12 unique chunks)"]
     Multi --> Search
     HyDE --> Search
@@ -51,7 +53,7 @@ flowchart TD
     Answer --> Citations[Validate chunk IDs and return timestamp links]
 ```
 
-HyDE replaces multi-query expansion. It searches with the generated passage and skips the BGE query prefix.
+In HyDE mode, Gemini writes a hypothetical answer passage. Retrieval searches with that passage and skips the BGE query prefix.
 
 ## Run it locally
 
@@ -73,7 +75,7 @@ cp .env.example .env
 streamlit run app.py
 ```
 
-Without a Supadata key, you can upload subtitle files directly.
+Without a Supadata key, the app loads cached captions and skips uncached videos with a warning. You can upload subtitle files directly.
 
 ### Docker
 

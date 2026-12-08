@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shlex
 import statistics
 import sys
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -48,6 +50,13 @@ def overlaps(chunk, label: dict, tolerance: float = 5) -> bool:
     return chunk.video_id == label["video_id"] and chunk.start <= label["end"] + tolerance and chunk.end >= label["start"] - tolerance
 
 
+def citation_matches(chunk, label: dict, tolerance: float = 5) -> bool:
+    if chunk.video_id != label["video_id"]:
+        return False
+    timestamp = int(parse_qs(urlsplit(chunk.citation_url).query)["t"][-1].removesuffix("s"))
+    return label["start"] - tolerance <= timestamp <= label["end"] + tolerance
+
+
 def question_metric(tasks: list[dict], field: str) -> dict:
     votes = defaultdict(list)
     for task in tasks:
@@ -70,7 +79,16 @@ def run(args) -> dict:
     index = build_index(transcripts)
     chunks_by_id = {chunk.chunk_id: chunk for chunk in index.chunks}
     selected = list(CONFIGURATIONS) if args.config == "all" else [args.config]
-    results = {"generated_at": datetime.now(timezone.utc).isoformat(), "model": args.model, "runs": args.runs, "complete": False, "configs": {}}
+    results = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "model": args.model,
+        "config": args.config,
+        "dataset": str(args.dataset),
+        "runs": args.runs,
+        "allow_local": args.allow_local,
+        "complete": False,
+        "configs": {},
+    }
     out_path, results_path = Path(args.output), Path(args.results_md)
     for path in (out_path, results_path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,7 +99,7 @@ def run(args) -> dict:
             tasks = []
             for row in rows:
                 started = time.perf_counter()
-                llm = QuestionLLM(model=args.model)
+                llm = QuestionLLM(model=args.model, allow_model_fallback=False)
                 answer = run_research(
                     index,
                     row["question"],
@@ -96,7 +114,10 @@ def run(args) -> dict:
                 recall_hit = None if row["negative"] else any(
                     overlaps(chunk, label) for chunk in retrieved for label in row["relevant_segments"]
                 )
-                citation_hits = sum(any(overlaps(chunk, label) for label in row["relevant_segments"]) for chunk in answer.citations)
+                citation_hits = sum(
+                    any(citation_matches(chunk, label) for label in row["relevant_segments"])
+                    for chunk in answer.citations
+                )
                 tasks.append({
                     "id": row["id"], "latency_seconds": latency,
                     "recall_hit": recall_hit, "citation_hits": citation_hits,
@@ -172,6 +193,15 @@ def render_results(report: dict) -> str:
             f"| {value['latency_mean_seconds']:.2f}s ± {value['latency_stdev_seconds']:.2f}s "
             f"| {miss_display} | {value['max_llm_calls']} |"
         )
+    command = [
+        "python3", "benchmarks/run_eval.py",
+        "--model", report["model"],
+        "--config", report["config"],
+        "--dataset", report["dataset"],
+        "--runs", str(report["runs"]),
+    ]
+    if report["allow_local"]:
+        command.append("--allow-local")
     lines.extend([
         "",
         "## Validity",
@@ -179,15 +209,15 @@ def render_results(report: dict) -> str:
         "The Wilson intervals use one vote per eligible question. A question passes when a strict majority of its eligible runs pass. A tie fails.",
         "",
         "- Chunk recall@k counts an answerable run as a hit when at least one retrieved chunk overlaps a labeled span.",
-        "- Citation accuracy uses runs that emitted citations. A run passes when every cited chunk overlaps a labeled span within the timing tolerance. Claim support needs human review.",
+        "- Citation accuracy uses runs that emitted citations. Every link must open within a labeled span from the same video, with 5 seconds of tolerance at each boundary. Claim support needs human review.",
         "- Abstention accuracy uses unanswerable questions. A run passes when the answer contains no cited claims.",
         "",
-        f"Requested `{report['runs']}` runs per configuration with `{report['model']}`. The JSON records the final model ID requested by the client for each attempt.",
+        f"Requested `{report['runs']}` runs per configuration with `{report['model']}`. Each run uses that model for every generation step.",
         "",
         "Reproduce with:",
         "",
         "```bash",
-        f"python3 benchmarks/run_eval.py --model {report['model']} --config all --runs {report['runs']} --allow-local --results-md benchmarks/runs/RESULTS.md",
+        shlex.join(command),
         "```",
     ])
     return "\n".join(lines) + "\n"
@@ -205,10 +235,14 @@ def main():
     args = parser.parse_args()
     if args.runs < 3:
         parser.error("--runs must be at least 3 for variance reporting")
+    from core.llm import LLMModelUnavailableError
+
     try:
         result = run(args)
     except ValueError as exc:
         parser.error(str(exc))
+    except LLMModelUnavailableError as exc:
+        parser.exit(1, f"Evaluation stopped: {exc}\n")
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
