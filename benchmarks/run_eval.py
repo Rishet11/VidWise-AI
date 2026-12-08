@@ -17,8 +17,6 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from config.settings import MODEL_ID
-
 DEFAULT_DATASET = "benchmarks/dataset.jsonl"
 
 CONFIGURATIONS = {
@@ -234,10 +232,20 @@ def render_results(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+class EvalArgumentParser(argparse.ArgumentParser):
+    def parse_args(self, args=None, namespace=None):
+        parsed = super().parse_args(args, namespace)
+        if parsed.model is None:
+            from config.settings import MODEL_ID
+
+            parsed.model = MODEL_ID
+        return parsed
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
+    parser = EvalArgumentParser()
     parser.add_argument("--dataset", default=str(ROOT / DEFAULT_DATASET))
-    parser.add_argument("--model", default=MODEL_ID)
+    parser.add_argument("--model")
     parser.add_argument("--config", choices=["all", *CONFIGURATIONS], default="all")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--allow-local", action="store_true")

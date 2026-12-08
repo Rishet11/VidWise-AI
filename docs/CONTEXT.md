@@ -6,7 +6,8 @@ VidWise researches up to six YouTube videos and returns only transcript-supporte
 ## Evaluation model default (2026-12-08)
 
 - The runner defaults to the app's `MODEL_ID`. `VIDWISE_MODEL` sets it, and `--model` overrides it for one run.
-- `PYTHON_DOTENV_DISABLED=1 .venv/bin/python -m pytest -q --basetemp .venv/pytest-tmp tests/test_eval.py` returned `20 passed in 0.04s`.
+- The runner loads settings after parsing arguments if `--model` is omitted. `PYTHON_DOTENV_DISABLED=1 VIDWISE_SESSION_DAILY_LIMIT='' .venv/bin/python benchmarks/run_eval.py --help` printed usage and exited with code 0.
+- `PYTHON_DOTENV_DISABLED=1 .venv/bin/python -m pytest -q --basetemp .venv/pytest-tmp tests/test_eval.py` returned `20 passed in 0.11s`. The model default test failed when the parser default was hardcoded in memory.
 
 ## Resume hardening (2026-12-08)
 

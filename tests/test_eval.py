@@ -1,5 +1,7 @@
 import json
 import shlex
+import subprocess
+import sys
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -7,7 +9,6 @@ import pytest
 
 from benchmarks.run_eval import (
     ROOT,
-    build_parser,
     citation_matches,
     load_dataset,
     overlaps,
@@ -15,12 +16,18 @@ from benchmarks.run_eval import (
     render_results,
     wilson,
 )
-from config.settings import MODEL_ID
 from core.types import Chunk
 
 
-def test_parser_defaults_to_app_model():
-    assert build_parser().parse_args([]).model == MODEL_ID
+def test_parser_defaults_to_app_model(monkeypatch):
+    model = "gemini-2.5-flash"
+    monkeypatch.setenv("VIDWISE_MODEL", model)
+    parsed_model = subprocess.check_output(
+        [sys.executable, "-c", "from benchmarks.run_eval import build_parser; print(build_parser().parse_args([]).model)"],
+        cwd=ROOT,
+        text=True,
+    )
+    assert parsed_model.strip() == model
 
 
 @pytest.mark.parametrize(("successes", "expected"), [
