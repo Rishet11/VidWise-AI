@@ -1,5 +1,7 @@
 import json
 import shlex
+import subprocess
+import sys
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -15,6 +17,17 @@ from benchmarks.run_eval import (
     wilson,
 )
 from core.types import Chunk
+
+
+def test_parser_defaults_to_app_model(monkeypatch):
+    model = "gemini-2.5-flash"
+    monkeypatch.setenv("VIDWISE_MODEL", model)
+    parsed_model = subprocess.check_output(
+        [sys.executable, "-c", "from benchmarks.run_eval import build_parser; print(build_parser().parse_args([]).model)"],
+        cwd=ROOT,
+        text=True,
+    )
+    assert parsed_model.strip() == model
 
 
 @pytest.mark.parametrize(("successes", "expected"), [

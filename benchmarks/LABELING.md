@@ -21,7 +21,7 @@
 
 ## Phase 3: retrieval evaluation
 
-7. Run `python3 benchmarks/run_eval.py --model gemini-2.5-flash --config all --runs 3`.
+7. Run `python3 benchmarks/run_eval.py --config all --runs 3` to use the app's model setting.
    - Writes to `benchmarks/runs/latest.json` (metrics, tasks, traces).
    - Generates `benchmarks/RESULTS.md` scaffold.
 8. Copy metrics from `latest.json` into `RESULTS.md`:

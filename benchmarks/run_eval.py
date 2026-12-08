@@ -232,15 +232,30 @@ def render_results(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main():
-    parser = argparse.ArgumentParser()
+class EvalArgumentParser(argparse.ArgumentParser):
+    def parse_args(self, args=None, namespace=None):
+        parsed = super().parse_args(args, namespace)
+        if parsed.model is None:
+            from config.settings import MODEL_ID
+
+            parsed.model = MODEL_ID
+        return parsed
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = EvalArgumentParser()
     parser.add_argument("--dataset", default=str(ROOT / DEFAULT_DATASET))
-    parser.add_argument("--model", default="gemini-2.5-flash")
+    parser.add_argument("--model")
     parser.add_argument("--config", choices=["all", *CONFIGURATIONS], default="all")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--allow-local", action="store_true")
     parser.add_argument("--output", default=str(ROOT / "benchmarks/runs/latest.json"))
     parser.add_argument("--results-md", default=str(ROOT / "benchmarks/runs/RESULTS.md"))
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
     if args.runs < 3:
         parser.error("--runs must be at least 3 for variance reporting")

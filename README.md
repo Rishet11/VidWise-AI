@@ -109,6 +109,8 @@ Use `GOOGLE_API_KEY` for answers, `SUPADATA_API_KEY` for uncached captions, and 
 
 The committed report is a partial baseline from an older retrieval stack. Claim support and judge agreement still need human review.
 
+The evaluation uses the app's `VIDWISE_MODEL` setting, which defaults to `gemini-3.1-flash-lite`. Pass `--model` to choose a different model for a run.
+
 With the local dependencies installed and `GOOGLE_API_KEY` set, run all configurations with the same command as GitHub Actions.
 
 ```bash
