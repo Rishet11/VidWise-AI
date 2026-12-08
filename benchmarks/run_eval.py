@@ -17,6 +17,8 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+DEFAULT_DATASET = "benchmarks/dataset.jsonl"
+
 CONFIGURATIONS = {
     "naive": (False, False, False),
     "multi_query": (True, False, False),
@@ -53,7 +55,11 @@ def overlaps(chunk, label: dict, tolerance: float = 5) -> bool:
 def citation_matches(chunk, label: dict, tolerance: float = 5) -> bool:
     if chunk.video_id != label["video_id"]:
         return False
-    timestamp = int(parse_qs(urlsplit(chunk.citation_url).query)["t"][-1].removesuffix("s"))
+    try:
+        query = parse_qs(urlsplit(chunk.citation_url).query, keep_blank_values=True)
+        timestamp = int(query["t"][-1].removesuffix("s"))
+    except (KeyError, ValueError):
+        return False
     return label["start"] - tolerance <= timestamp <= label["end"] + tolerance
 
 
@@ -193,11 +199,14 @@ def render_results(report: dict) -> str:
             f"| {value['latency_mean_seconds']:.2f}s ± {value['latency_stdev_seconds']:.2f}s "
             f"| {miss_display} | {value['max_llm_calls']} |"
         )
+    dataset = report["dataset"]
+    if Path(dataset) == ROOT / DEFAULT_DATASET:
+        dataset = DEFAULT_DATASET
     command = [
         "python3", "benchmarks/run_eval.py",
         "--model", report["model"],
         "--config", report["config"],
-        "--dataset", report["dataset"],
+        "--dataset", dataset,
         "--runs", str(report["runs"]),
     ]
     if report["allow_local"]:
@@ -225,7 +234,7 @@ def render_results(report: dict) -> str:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dataset", default=str(ROOT / "benchmarks/dataset.jsonl"))
+    parser.add_argument("--dataset", default=str(ROOT / DEFAULT_DATASET))
     parser.add_argument("--model", default="gemini-2.5-flash")
     parser.add_argument("--config", choices=["all", *CONFIGURATIONS], default="all")
     parser.add_argument("--runs", type=int, default=3)

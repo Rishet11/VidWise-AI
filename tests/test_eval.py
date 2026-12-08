@@ -5,7 +5,15 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from benchmarks.run_eval import citation_matches, load_dataset, overlaps, question_metric, render_results, wilson
+from benchmarks.run_eval import (
+    ROOT,
+    citation_matches,
+    load_dataset,
+    overlaps,
+    question_metric,
+    render_results,
+    wilson,
+)
 from core.types import Chunk
 
 
@@ -50,6 +58,14 @@ def test_citation_timing_uses_link_target(chunk_start, linked_second, matches):
     assert chunk.citation_url.endswith(f"?t={linked_second}s")
     assert overlaps(chunk, label)
     assert citation_matches(chunk, label) is matches
+
+
+@pytest.mark.parametrize("suffix", ["#chapter", "?t=invalid#chapter", "?t=320s&t=#chapter"])
+def test_citation_without_valid_link_timestamp_is_a_miss(suffix):
+    video_id = "video000001"
+    chunk = Chunk("sample:0", video_id, "Sample", "Evidence", 320, 330, f"https://youtu.be/{video_id}{suffix}")
+    label = {"video_id": video_id, "start": 318.9, "end": 324.2}
+    assert not citation_matches(chunk, label)
 
 
 @pytest.mark.parametrize(("provider_error", "reason"), [
@@ -105,12 +121,16 @@ def test_result_renderer_includes_metrics_and_failures():
 
 
 @pytest.mark.parametrize("allow_local", [False, True])
-def test_result_renderer_reproduces_run_options(allow_local):
+@pytest.mark.parametrize(("dataset", "expected_dataset"), [
+    ("data/custom set's labels.jsonl", "data/custom set's labels.jsonl"),
+    (str(ROOT / "benchmarks/dataset.jsonl"), "benchmarks/dataset.jsonl"),
+])
+def test_result_renderer_reproduces_run_options(allow_local, dataset, expected_dataset):
     report = {
         "runs": 4,
         "model": "gemini-2.5-flash-lite",
         "config": "hyde",
-        "dataset": "data/custom set's labels.jsonl",
+        "dataset": dataset,
         "allow_local": allow_local,
         "complete": False,
         "configs": {},
@@ -120,7 +140,7 @@ def test_result_renderer_reproduces_run_options(allow_local):
         "python3", "benchmarks/run_eval.py",
         "--model", "gemini-2.5-flash-lite",
         "--config", "hyde",
-        "--dataset", "data/custom set's labels.jsonl",
+        "--dataset", expected_dataset,
         "--runs", "4",
     ]
     if allow_local:
