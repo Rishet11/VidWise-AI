@@ -18,12 +18,17 @@ class LLMRateLimitError(LLMError):
     pass
 
 
+class LLMModelUnavailableError(LLMError):
+    pass
+
+
 @dataclass
 class QuestionLLM:
     api_key: str = GOOGLE_API_KEY
     model: str = MODEL_ID
     max_calls: int = MAX_LLM_CALLS_PER_QUESTION
     calls: int = 0
+    allow_model_fallback: bool = True
 
     def __post_init__(self) -> None:
         if not self.api_key:
@@ -57,6 +62,9 @@ class QuestionLLM:
                 is_not_found = status == 404 or "NOT_FOUND" in err_str
 
                 if "GenerateRequestsPerDay" in err_str or "limit: 0" in err_str or is_not_found:
+                    if not self.allow_model_fallback:
+                        reason = "model not found" if is_not_found else "quota exhausted"
+                        raise LLMModelUnavailableError(f"Gemini model {self.model!r} is unavailable ({reason})") from exc
                     # Swap model to bypass daily limit or missing access
                     fallbacks = ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash-lite", "gemini-flash-latest"]
                     try:
@@ -72,6 +80,8 @@ class QuestionLLM:
 
                 if attempt < 3:
                     time.sleep((2**attempt) + random.random())
+        if not self.allow_model_fallback:
+            raise LLMModelUnavailableError(f"Gemini model {self.model!r} is still rate-limited after automatic retries") from last_error
         raise LLMRateLimitError(
             f"Gemini is rate-limited after automatic retries. Last error: {last_error}"
         ) from last_error

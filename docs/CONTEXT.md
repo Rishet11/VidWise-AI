@@ -3,6 +3,35 @@
 ## One line
 VidWise researches up to six YouTube videos and returns only transcript-supported claims with timestamp links and expandable evidence.
 
+## Resume hardening (2026-12-08)
+
+- Both [Space metadata](https://huggingface.co/api/spaces/Rishet11/vidwise) and [runtime status](https://huggingface.co/api/spaces/Rishet11/vidwise/runtime) reported `RUNTIME_ERROR` and a 30-minute health timeout on `cpu-basic`. The demo returned HTTP 503. Build and runtime logs returned HTTP 401 without owner credentials.
+- A shallow clone put the Space at `cb25d4a` (2026-07-12). GitHub HEAD was `1698e51` (2026-08-31). The Dockerfile, requirements, Streamlit configuration and app startup matched before the fix. Port `7860`, bind address `0.0.0.0` and the Streamlit health path were correct. Missing app API keys do not block startup. The models load during indexing and reranking, after the server starts. CPU memory use could not be measured.
+- The pinned Streamlit version reads `~/.streamlit/secrets.toml` during server creation. Its file lookup raised `PermissionError` in a test with an inaccessible synthetic home. The Dockerfile now sets a writable home for UID 1000 and builds both model caches under that user. The original Space's effective home and failure traceback remain unverified. [Streamlit server source](https://github.com/streamlit/streamlit/blob/1.47.1/lib/streamlit/web/server/server.py) and [Docker Space user setup](https://huggingface.co/docs/hub/spaces-sdks-docker#permissions).
+- The evaluation set has 15 rows marked `human_verified`, including 3 unanswerable questions. No benchmark transcripts are tracked. The committed report still covers 2 of 5 configurations on the old embedder. The new report uses one vote per eligible question and prints `n` for each interval.
+- `.venv/bin/python -m pytest -q --basetemp .venv/pytest-tmp tests/test_eval.py tests/test_mcp.py` returned `8 passed, 1 warning`. The MCP dependency emitted a Pydantic settings warning. A stubbed run wrote JSON and Markdown for all five configurations. `python -m compileall` and `git diff --check` passed. The rest of the tests, Docker boot and the live evaluation were not exercised.
+- Re-review fixes. Evaluation counts missing or invalid citation timestamps as misses. Report commands use `benchmarks/dataset.jsonl` for the built-in dataset. `PYTHON_DOTENV_DISABLED=1 .venv/bin/python -m pytest -q --basetemp .venv/pytest-tmp tests/test_eval.py tests/test_mcp.py` returned `20 passed, 1 warning in 7.72s`. The warning came from Pydantic settings in the MCP test.
+
+### Rebuild and deploy the Space
+
+There is no Space sync workflow. Use the existing manual deployment script. On a Docker-capable machine, run these commands from the project root. The offline check should load both models from the image.
+
+```bash
+docker build -t vidwise .
+docker run --rm --network none -e HF_HUB_OFFLINE=1 vidwise python -c 'from config.settings import EMBEDDING_MODEL_ID, RERANKER_MODEL_ID; from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer(EMBEDDING_MODEL_ID, device="cpu"); CrossEncoder(RERANKER_MODEL_ID, device="cpu")'
+```
+
+With `HF_TOKEN` set in the owner's environment, upload the reviewed checkout. After the build finishes, the runtime stage should be `RUNNING` and the health endpoint should return HTTP 200 with `ok`.
+
+```bash
+python -m pip install huggingface-hub==1.23.0
+python scripts/deploy_hf.py --space Rishet11/vidwise --confirm
+curl -fsS https://huggingface.co/api/spaces/Rishet11/vidwise/runtime | python -c 'import json, sys; stage = json.load(sys.stdin)["stage"]; print(stage); sys.exit(stage != "RUNNING")'
+curl -fsS https://rishet11-vidwise.hf.space/_stcore/health
+```
+
+With `GOOGLE_API_KEY` configured in the Space, open the demo, upload a subtitle file with its matching video URL, ask a question answered by the subtitles, and open a citation to check where it lands. Dispatch **Evaluation** after the workflow lands on the GitHub default branch, or use the same command in the README with local transcripts or Supadata access.
+
 ## Pivot history
 The repository began as a single-video LangChain chatbot. On 2026-07-04 it pivoted to direct-SDK multi-video research with second-level citations and a reproducible evaluation set.
 

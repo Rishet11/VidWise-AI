@@ -1,0 +1,33 @@
+name: Evaluation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: |
+          python -m pip install torch==2.7.1+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r requirements.txt
+      - name: Run all evaluation configurations
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPADATA_API_KEY: ${{ secrets.SUPADATA_API_KEY }}
+        run: python benchmarks/run_eval.py --config all --runs 3 --allow-local --results-md benchmarks/runs/RESULTS.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vidwise-evaluation
+          if-no-files-found: error
+          path: |
+            benchmarks/runs/latest.json
+            benchmarks/runs/RESULTS.md

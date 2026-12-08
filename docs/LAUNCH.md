@@ -59,7 +59,7 @@ Status: evaluation harness is built (`benchmarks/`), human-labeled accuracy numb
 > VidWise is an open-source research assistant that synthesizes answers across up to 6 YouTube videos. Unlike standard video RAG interfaces that provide generic document links, VidWise enforces second-accurate, claim-level citations. Clicking an answer's citation chip opens the video at the exact timestamp where the claim was made.
 > 
 > Key Technical Features:
-> - No LangChain: Built directly on the `google-genai` SDK and stable `gemini-2.5-flash` with a strict limit of 3 LLM calls per question (query expansion, conditional rerank, grounded answering).
+> - VidWise uses the `google-genai` SDK directly and defaults to `gemini-3.1-flash-lite`. The three-call cap counts logical generation steps per question. Retries after a 429 can send more requests to Gemini.
 > - Timestamp-preserving chunking: Chunks transcripts while preserving precise millisecond-level offsets, merged into a unified FAISS vector index.
 > - Evaluation protocol: A custom test runner under `benchmarks/` that tests retrieval quality (segment overlap) separate from answer grounding. Evaluation metrics are pending human review—we don't publish raw LLM-judge scores without human labels.
 > - MCP Server: Exposes tools so AI agents can ingest and research YouTube transcripts directly.
